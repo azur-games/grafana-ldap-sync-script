@@ -17,6 +17,8 @@ PERMISSION_MAP = {
     "Admin": 4
 }
 
+SERVICE_ACCOUNT_LOGIN_PREFIX = "sa-"
+
 configuration = ""
 
 
@@ -179,7 +181,32 @@ def update_folders(folders):
         for permission in permissions:
             permission["teamId"] = get_id_of_team(permission["teamId"])
             permission["permission"] = PERMISSION_MAP[permission["permission"]]
-        update_folder_permissions(folder_id, permissions)
+        update_folder_permissions(folder_id, permissions + get_preserved_folder_permissions(folder_id))
+
+
+def get_preserved_folder_permissions(folder_id):
+    """
+    Returns the folder's current service-account permission items, so that
+    update_folder_permissions() (a full-replace API call) does not wipe grants the
+    csv mapping knows nothing about. Team, basic-role and regular-user permissions
+    stay fully owned by the csv mapping; regular users must come through LDAP-groups.
+    """
+    preserved = []
+    try:
+        current = get_folder_permissions(folder_id)
+    except GrafanaClientError:
+        return preserved
+    for item in current or []:
+        if item.get("inherited"):
+            continue
+        if not item.get("userId"):
+            continue
+        if not str(item.get("userLogin", "")).startswith(SERVICE_ACCOUNT_LOGIN_PREFIX):
+            continue
+        logger.info("Preserving permission %s of service account %s on folder %s"
+                    % (item["permission"], item["userLogin"], folder_id))
+        preserved.append({"userId": item["userId"], "permission": item["permission"]})
+    return preserved
 
 
 def delete_unmapped_teams(team_mappings):

@@ -222,8 +222,10 @@ class update_folders(TestCase):
     @patch("script.core.create_folder")
     @patch("script.core.get_id_of_team")
     @patch("script.core.update_folder_permissions")
-    def test_folder_created(self, mock_update_folder_permissions, mock_get_id_of_team, mock_create_folder,
-                            mock_exists_folder):
+    @patch("script.core.get_folder_permissions")
+    def test_folder_created(self, mock_get_folder_permissions, mock_update_folder_permissions, mock_get_id_of_team,
+                            mock_create_folder, mock_exists_folder):
+        mock_get_folder_permissions.return_value = []
         mock_exists_folder.return_value = False
         mock_create_folder.return_value = True
         mock_get_id_of_team.return_value = "1"
@@ -246,8 +248,10 @@ class update_folders(TestCase):
     @patch("script.core.create_folder")
     @patch("script.core.get_id_of_team")
     @patch("script.core.update_folder_permissions")
-    def test_edit_permission_resolved(self, mock_update_folder_permissions, mock_get_id_of_team, mock_create_folder,
-                                      mock_exists_folder):
+    @patch("script.core.get_folder_permissions")
+    def test_edit_permission_resolved(self, mock_get_folder_permissions, mock_update_folder_permissions,
+                                      mock_get_id_of_team, mock_create_folder, mock_exists_folder):
+        mock_get_folder_permissions.return_value = []
         mock_exists_folder.return_value = False
         mock_create_folder.return_value = True
         mock_get_id_of_team.return_value = "1"
@@ -270,8 +274,10 @@ class update_folders(TestCase):
     @patch("script.core.create_folder")
     @patch("script.core.get_id_of_team")
     @patch("script.core.update_folder_permissions")
-    def test_admin_permission_resolved(self, mock_update_folder_permissions, mock_get_id_of_team, mock_create_folder,
-                                       mock_exists_folder):
+    @patch("script.core.get_folder_permissions")
+    def test_admin_permission_resolved(self, mock_get_folder_permissions, mock_update_folder_permissions,
+                                       mock_get_id_of_team, mock_create_folder, mock_exists_folder):
+        mock_get_folder_permissions.return_value = []
         mock_exists_folder.return_value = False
         mock_create_folder.return_value = True
         mock_get_id_of_team.return_value = "1"
@@ -467,3 +473,55 @@ class export(TestCase):
         self.assertFalse(mock_setup_grafana.called)
         self.assertFalse(mock_config.called)
         self.assertFalse(mock_unlock.called)
+
+
+class get_preserved_folder_permissions(TestCase):
+    @patch("script.core.get_folder_permissions")
+    def test_only_direct_service_account_permissions_survive(self, mock_get_folder_permissions):
+        mock_get_folder_permissions.return_value = [
+            {"teamId": 5, "team": "grafana_team", "permission": 2},
+            {"role": "Viewer", "permission": 1},
+            {"userId": 42, "userLogin": "pupkin.v", "permission": 2},
+            {"userId": 1704, "userLogin": "sa-1-gameframework-sa", "permission": 2},
+            {"userId": 9, "userLogin": "sa-1-inherited", "permission": 1, "inherited": True},
+        ]
+
+        result = core.get_preserved_folder_permissions("folder_1")
+
+        self.assertEqual([{"userId": 1704, "permission": 2}], result)
+
+    @patch("script.core.get_folder_permissions")
+    def test_missing_folder_preserves_nothing(self, mock_get_folder_permissions):
+        mock_get_folder_permissions.side_effect = core.GrafanaClientError(404, "", "not found")
+
+        self.assertEqual([], core.get_preserved_folder_permissions("folder_1"))
+
+
+class update_folders_preserves_service_accounts(TestCase):
+    @patch("script.core.exists_folder")
+    @patch("script.core.create_folder")
+    @patch("script.core.get_id_of_team")
+    @patch("script.core.update_folder_permissions")
+    @patch("script.core.get_folder_permissions")
+    def test_service_account_appended_to_csv_permissions(self, mock_get_folder_permissions,
+                                                         mock_update_folder_permissions, mock_get_id_of_team,
+                                                         mock_create_folder, mock_exists_folder):
+        mock_exists_folder.return_value = True
+        mock_get_id_of_team.return_value = "1"
+        mock_update_folder_permissions.return_value = True
+        mock_get_folder_permissions.return_value = [
+            {"teamId": 5, "team": "grafana_team", "permission": 2},
+            {"userId": 1704, "userLogin": "sa-1-gameframework-sa", "permission": 2},
+        ]
+        test_folders = {"folder_1":
+            {
+                "name": "folder1",
+                "permissions": [{"teamId": "grafana_team", "permission": "Edit"}]
+            }
+        }
+
+        core.update_folders(test_folders)
+
+        self.assertFalse(mock_create_folder.called)
+        mock_update_folder_permissions.assert_called_with(
+            "folder_1", [{"teamId": "1", "permission": 2}, {"userId": 1704, "permission": 2}])

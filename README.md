@@ -1,6 +1,16 @@
 # grafana-ldap-sync-script
 A script to get Grafana users, teams and their permissions from an LDAP server and keep it in sync.
 
+## Fork changes (azur-games)
+
+Grafana's folder-permission update is a full replace: every ACL entry not present in the
+request is removed. Upstream builds that request solely from the csv mapping, so any grant
+made outside the csv is wiped on the next sync run. This fork preserves **direct service
+account permissions** (ACL entries whose `userLogin` starts with `sa-`) on managed folders:
+they are re-read from Grafana before each update and appended to the csv-derived
+permissions. Team, basic-role and regular-user permissions remain fully owned by the csv
+mapping — humans are expected to come through LDAP groups.
+
 ## Installation
 Install all dependencies.
 ```bash
