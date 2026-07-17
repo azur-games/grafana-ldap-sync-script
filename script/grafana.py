@@ -195,6 +195,13 @@ def update_folder_permissions(folder_id, permissions):
         grafana_api.folder.update_folder_permissions(folder_id, {"items": permissions})
 
 
+def get_folder_permissions(folder_id):
+    """
+    Returns the current permission items of the folder found under the given id.
+    """
+    return grafana_api.folder.get_folder_permissions(folder_id)
+
+
 def get_all_teams():
     """
     Returns all teams present in the connected grafana instance.
