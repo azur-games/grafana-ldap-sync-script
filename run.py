@@ -1,6 +1,30 @@
 from script.core import startUserSync
+from datetime import datetime, timezone
 import argparse
+import json
 import logging
+
+
+class JsonFormatter(logging.Formatter):
+    """
+    One JSON object per line (ts/level/logger/module/msg, stack trace in exc_info), so the cluster log pipeline takes the
+    level from the record.
+    """
+    def __init__(self, msg_prefix=""):
+        super().__init__()
+        self._msg_prefix = msg_prefix
+
+    def format(self, record):
+        entry = {
+            "ts": datetime.fromtimestamp(record.created, timezone.utc).isoformat(timespec="milliseconds"),
+            "level": record.levelname,
+            "logger": record.name,
+            "module": record.module,
+            "msg": self._msg_prefix + record.getMessage(),
+        }
+        if record.exc_info:
+            entry["exc_info"] = self.formatException(record.exc_info)
+        return json.dumps(entry, ensure_ascii=False)
 
 class DispatchingFormatter:
     def __init__(self, formatters, default_formatter):
@@ -15,23 +39,14 @@ def setup_logger():
     """
     Setting up the used logger. The 'mutate' logger will print whether dry-run is used and changes are being applied.
     """
-    log_format = '%(asctime)s - %(levelname)5s - %(module)7s - %(message)s'
-    log_format_mut = log_format
-
-    if args.dry_run:
-        log_format_mut = '%(asctime)s - %(levelname)5s - %(module)7s - [SKIPPED] %(message)s'
-    else:
-        log_format_mut = log_format
-
-    
     logger = logging.getLogger()
     while logger.handlers:
             logger.handlers.pop()
 
     formatter = DispatchingFormatter({
-            'mutate': logging.Formatter(log_format_mut),
+            'mutate': JsonFormatter('[SKIPPED] ' if args.dry_run else ''),
         },
-        logging.Formatter(log_format)
+        JsonFormatter()
     )
     handler = logging.StreamHandler()
     handler.setFormatter(formatter)
