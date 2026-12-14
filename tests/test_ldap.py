@@ -1,7 +1,7 @@
 from unittest import TestCase
 from unittest.mock import patch, Mock, ANY
 
-from ldap3 import ALL, NTLM
+from ldap3 import ALL, NONE, NTLM, SASL, EXTERNAL
 
 from script import ldap
 
@@ -14,6 +14,7 @@ class get_ldap_connection(TestCase):
         mock_configuration.LDAP_SERVER_URL = "my_url"
         mock_configuration.LDAP_USER = "my_user"
         mock_configuration.LDAP_PASSWORD = "my_password"
+        mock_configuration.LDAP_CLIENT_CERT_FILE = ""
         mock_server_object = Mock()
         mock_server.return_value = mock_server_object
         mock_connection.return_value = True
@@ -25,6 +26,28 @@ class get_ldap_connection(TestCase):
         self.assertEqual(mock_connection.call_count, 1)
         mock_server.assert_called_with("my_url", get_info=ALL, use_ssl=ANY, port=ANY)
         mock_connection.assert_called_with(mock_server_object, "my_user", "my_password", auto_bind=True, read_only=True)
+
+    @patch("script.ldap.Tls", autospec=True)
+    @patch("script.ldap.Connection", autospec=True)
+    @patch("script.ldap.Server", autospec=True)
+    @patch("script.ldap.configuration")
+    def test_creates_client_certificate_connection(self, mock_configuration, mock_server, mock_connection, mock_tls):
+        mock_configuration.LDAP_SERVER_URL = "ldap.google.com"
+        mock_configuration.LDAP_PORT = 636
+        mock_configuration.LDAP_CLIENT_CERT_FILE = "/certs/tls.crt"
+        mock_configuration.LDAP_CLIENT_KEY_FILE = "/certs/tls.key"
+        mock_server_object = Mock()
+        mock_server.return_value = mock_server_object
+        mock_tls_object = Mock()
+        mock_tls.return_value = mock_tls_object
+
+        ldap.get_ldap_connection()
+
+        mock_tls.assert_called_with(local_certificate_file="/certs/tls.crt", local_private_key_file="/certs/tls.key",
+                                    validate=ANY, sni="ldap.google.com")
+        mock_server.assert_called_with("ldap.google.com", get_info=NONE, use_ssl=True, port=636, tls=mock_tls_object)
+        mock_connection.assert_called_with(mock_server_object, authentication=SASL, sasl_mechanism=EXTERNAL,
+                                           auto_bind=True, read_only=True)
 
 
 class get_ntml_connection(TestCase):

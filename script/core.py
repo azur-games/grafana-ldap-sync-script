@@ -262,7 +262,10 @@ def remove_unused_items(team_mappings):
     :param team_mappings: The dictionary found under the name "team" in the mapping-dictionary.
     """
     delete_unmapped_teams(team_mappings)
-    delete_unmapped_users(team_mappings)
+    if configuration.GRAFANA_DELETE_UNMAPPED_USERS:
+        delete_unmapped_users(team_mappings)
+    else:
+        logger.info("Deleting unmapped users is disabled (grafana.deleteUnmappedUsers)")
 
 
 def startUserSync(config_path, bind, dry_run):

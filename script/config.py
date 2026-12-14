@@ -31,6 +31,9 @@ class config:
     LDAP_USER_MAIL_ATTRIBUTE = ""
     LDAP_USER_SEARCH_BASE = ""
     LDAP_USER_SEARCH_FILTER = ""
+    LDAP_CLIENT_CERT_FILE = ""
+    LDAP_CLIENT_KEY_FILE = ""
+    GRAFANA_DELETE_UNMAPPED_USERS = True
     DRY_RUN = False
 
     def load_config(self, config_path):
@@ -49,6 +52,7 @@ class config:
         self.GRAFANA_URL = config["grafana"]["url"]
         if config["grafana"]["protocol"]:
             self.GRAFANA_PROTOCOL = config["grafana"]["protocol"]
+        self.GRAFANA_DELETE_UNMAPPED_USERS = config["grafana"].get("deleteUnmappedUsers", True)
 
         self.LDAP_SERVER_URL = config["ldap"]["url"]
         self.LDAP_PORT = config["ldap"]["port"]
@@ -65,3 +69,5 @@ class config:
         self.LDAP_USER_MAIL_ATTRIBUTE = config["ldap"]["userMailAttribute"]
         self.LDAP_USER_SEARCH_BASE = config["ldap"]["userSearchBase"]
         self.LDAP_USER_SEARCH_FILTER = config["ldap"]["userSearchFilter"]
+        self.LDAP_CLIENT_CERT_FILE = config["ldap"].get("clientCertFile") or ""
+        self.LDAP_CLIENT_KEY_FILE = config["ldap"].get("clientKeyFile") or ""
