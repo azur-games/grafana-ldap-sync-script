@@ -9,6 +9,8 @@ config:
     user: admin
     # Password of account with admin rights on target grafana-server.
     password: admin
+    # If False, Grafana users that are in none of the mapped LDAP groups are kept. Default: True.
+    deleteUnmappedUsers: True
 
   ldap:
     # Set to True if NTLM should be used for LDAP.
@@ -39,3 +41,7 @@ config:
     login: test\cn=read-only-admin,dc=example,dc=com
     # Password for the LDAP-Server.
     password: password
+    # Client certificate and key (e.g. Google Secure LDAP). If set, the connection uses SSL and a SASL EXTERNAL
+    # bind; login and password are ignored.
+    clientCertFile:
+    clientKeyFile:

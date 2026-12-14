@@ -1,5 +1,6 @@
-from ldap3 import Server, Connection, ALL, SUBTREE, NTLM
+from ldap3 import Server, Connection, Tls, ALL, NONE, SUBTREE, NTLM, SASL, EXTERNAL
 import logging
+import ssl
 
 from .config import config
 from .helpers import *
@@ -26,6 +27,17 @@ def get_ldap_connection():
     Creates a connection to the ldap-server provided in the config. Uses ldap3.
     :return: A ldap3 connection object.
     """
+    if configuration.LDAP_CLIENT_CERT_FILE:
+        # Client-certificate auth (Google Secure LDAP): without the SASL EXTERNAL bind searches return no entries
+        logger.info("Establishing ldap connection with a client certificate")
+        # without SNI ldap.google.com presents a self-signed "No SNI provided" certificate
+        tls = Tls(local_certificate_file=configuration.LDAP_CLIENT_CERT_FILE,
+                  local_private_key_file=configuration.LDAP_CLIENT_KEY_FILE, validate=ssl.CERT_REQUIRED,
+                  sni=configuration.LDAP_SERVER_URL)
+        # get_info=NONE: Google Secure LDAP rejects ldap3's schema query on every bind ("invalid attribute type createTimestamp")
+        server = Server(configuration.LDAP_SERVER_URL, get_info=NONE, use_ssl=True, port=configuration.LDAP_PORT,
+                        tls=tls)
+        return Connection(server, authentication=SASL, sasl_mechanism=EXTERNAL, auto_bind=True, read_only=True)
     logger.info("Establishing standard ldap connection")
     server = Server(configuration.LDAP_SERVER_URL, get_info=ALL, use_ssl=configuration.LDAP_USE_SSL,
                     port=configuration.LDAP_PORT)

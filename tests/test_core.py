@@ -525,3 +525,27 @@ class update_folders_preserves_service_accounts(TestCase):
         self.assertFalse(mock_create_folder.called)
         mock_update_folder_permissions.assert_called_with(
             "folder_1", [{"teamId": "1", "permission": 2}, {"userId": 1704, "permission": 2}])
+
+
+class remove_unused_items(TestCase):
+    @patch("script.core.configuration")
+    @patch("script.core.delete_unmapped_users")
+    @patch("script.core.delete_unmapped_teams")
+    def test_deletes_unmapped_users_by_default(self, mock_delete_teams, mock_delete_users, mock_configuration):
+        mock_configuration.GRAFANA_DELETE_UNMAPPED_USERS = True
+
+        core.remove_unused_items({})
+
+        mock_delete_teams.assert_called_once_with({})
+        mock_delete_users.assert_called_once_with({})
+
+    @patch("script.core.configuration")
+    @patch("script.core.delete_unmapped_users")
+    @patch("script.core.delete_unmapped_teams")
+    def test_keeps_unmapped_users_when_disabled(self, mock_delete_teams, mock_delete_users, mock_configuration):
+        mock_configuration.GRAFANA_DELETE_UNMAPPED_USERS = False
+
+        core.remove_unused_items({})
+
+        mock_delete_teams.assert_called_once_with({})
+        self.assertFalse(mock_delete_users.called)
