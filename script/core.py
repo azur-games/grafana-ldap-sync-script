@@ -273,8 +273,10 @@ def startUserSync(config_path, bind, dry_run):
     Checks if a .lock file is currently present. If no .lock file is present, the updating of the grafana teams,
     folders and users is performed.
     If a .lock file is present, no action is performed.
+    :return: True if the synchronization finished without errors.
     """
     global configuration
+    succeeded = False
     if lock():
         try:
             logger.info("=================================================")
@@ -302,6 +304,7 @@ def startUserSync(config_path, bind, dry_run):
             remove_unused_items(mapping["teams"])
 
             logger.info("Task finished successfully!")
+            succeeded = True
         except LDAPSocketOpenError:
             logger.error("Task aborted, unable to reach LDAP-Server.")
         except ConnectionError:
@@ -311,3 +314,4 @@ def startUserSync(config_path, bind, dry_run):
         unlock()
     else:
         logger.error("Task aborted, process is already active!")
+    return succeeded
