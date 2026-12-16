@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 import argparse
 import json
 import logging
+import sys
 
 
 class JsonFormatter(logging.Formatter):
@@ -67,4 +68,5 @@ if __name__ == "__main__":
     setup_logger()
 
     # starts the sync process
-    startUserSync(args.config_path, args.bind, args.dry_run)
+    if not startUserSync(args.config_path, args.bind, args.dry_run):
+        sys.exit(1)
