@@ -47,7 +47,7 @@ class get_ldap_connection(TestCase):
                                     validate=ANY, sni="ldap.google.com")
         mock_server.assert_called_with("ldap.google.com", get_info=NONE, use_ssl=True, port=636, tls=mock_tls_object)
         mock_connection.assert_called_with(mock_server_object, authentication=SASL, sasl_mechanism=EXTERNAL,
-                                           auto_bind=True, read_only=True)
+                                           auto_bind=True, read_only=True, receive_timeout=30)
 
 
 class get_ntml_connection(TestCase):

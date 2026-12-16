@@ -37,7 +37,9 @@ def get_ldap_connection():
         # get_info=NONE: Google Secure LDAP rejects ldap3's schema query on every bind ("invalid attribute type createTimestamp")
         server = Server(configuration.LDAP_SERVER_URL, get_info=NONE, use_ssl=True, port=configuration.LDAP_PORT,
                         tls=tls)
-        return Connection(server, authentication=SASL, sasl_mechanism=EXTERNAL, auto_bind=True, read_only=True)
+        # ldap3 waits for a search response forever by default
+        return Connection(server, authentication=SASL, sasl_mechanism=EXTERNAL, auto_bind=True, read_only=True,
+                          receive_timeout=30)
     logger.info("Establishing standard ldap connection")
     server = Server(configuration.LDAP_SERVER_URL, get_info=ALL, use_ssl=configuration.LDAP_USE_SSL,
                     port=configuration.LDAP_PORT)
